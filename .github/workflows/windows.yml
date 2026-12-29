@@ -1,0 +1,13 @@
+name: Windows build
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S . -B Builds
+      - run: cmake --build Builds --config Release --parallel
+      - uses: actions/upload-artifact@v4
+        with:
+          name: InnerAR-Windows
+          path: Builds/InnerAR_artefacts/Release
