@@ -9,6 +9,8 @@ InnerARProcessor::InnerARProcessor()
     formats.registerBasicFormats();
     for (int i = 0; i < 9; ++i)
     {
+        // Sampler voices handle optional WAVs; ModelVoice always provides a
+        // built-in synthesized instrument, so the plugin works immediately.
         for (int v = 0; v < 8; ++v)
         {
             synths[i].addVoice (new juce::SamplerVoice());
@@ -16,12 +18,17 @@ InnerARProcessor::InnerARProcessor()
                                                 state.getRawParameterValue ("resonance")));
         }
         synths[i].addSound (new ModelSound());
+        synths[i].setNoteStealingEnabled (true);
+        synths[i].setMinimumRenderingSubdivisionSize (32, true);
     }
 }
 
 // One WAV per instrument, root note C4, repitched across the keyboard.
 bool InnerARProcessor::loadSample (int i, const juce::File& file)
 {
+    if (i < 0 || i >= 9 || ! file.existsAsFile())
+        return false;
+
     std::unique_ptr<juce::AudioFormatReader> reader (formats.createReaderFor (file));
     if (reader == nullptr)
         return false;
@@ -29,9 +36,16 @@ bool InnerARProcessor::loadSample (int i, const juce::File& file)
     juce::BigInteger notes;
     notes.setRange (0, 128, true);
     auto* sound = new juce::SamplerSound (file.getFileName(), *reader, notes, 60, 0.005, 0.3, 30.0);
+
+    // Sound lists are read by the audio thread. Briefly suspend processing
+    // while replacing the sound list, then restore the built-in synth sound.
+    suspendProcessing (true);
+    synths[i].allNotesOff (0, false);
     synths[i].clearSounds();
     synths[i].addSound (sound);
+    synths[i].addSound (new ModelSound());
     state.state.setProperty ("sample" + juce::String (i), file.getFullPathName(), nullptr);
+    suspendProcessing (false);
     return true;
 }
 
@@ -76,6 +90,8 @@ void InnerARProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
 {
     juce::ScopedNoDenormals noDenormals;
     buffer.clear();
+    if (buffer.getNumChannels() < 2 || buffer.getNumSamples() == 0)
+        return;
     keyboardState.processNextMidiBuffer (midi, 0, buffer.getNumSamples(), true);
 
     if (uiPitch != sentPitch)

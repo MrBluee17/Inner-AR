@@ -16,7 +16,7 @@ public:
     const juce::String getName() const override { return "Inner AR"; }
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
-    double getTailLengthSeconds() const override { return 0.0; }
+    double getTailLengthSeconds() const override { return 12.0; }
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
     void setCurrentProgram (int) override {}
@@ -26,8 +26,16 @@ public:
     void setStateInformation (const void*, int) override;
 
     bool loadSample (int instrument, const juce::File&);
-    bool hasSample (int i) const { return synths[i].getNumSounds() > 0; }
-    int currentInstrument() const { return (int) state.getRawParameterValue ("instrument")->load(); }
+    bool hasSample (int i) const
+    {
+        return i >= 0 && i < 9 && state.state.getProperty ("sample" + juce::String (i)).toString().isNotEmpty();
+    }
+    // AudioParameterChoice stores a normalized value (0..1), not its choice index.
+    int currentInstrument() const
+    {
+        const float normalized = state.getRawParameterValue ("instrument")->load();
+        return juce::jlimit (0, 8, juce::roundToInt (normalized * 8.0f));
+    }
 
     std::atomic<int> uiPitch { 8192 }, uiMod { 0 };
     float value (const char* id) const { return state.getRawParameterValue (id)->load(); }

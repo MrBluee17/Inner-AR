@@ -125,11 +125,12 @@ void InnerAREditor::mouseUp (const juce::MouseEvent& e)
             return select (i);
 
     auto in = [point] (float x, float y, float w, float h) { return juce::Rectangle<float> (x, y, w, h).contains (point); };
-    const juce::String soon = "Todavia no disponible.";
+    const juce::String soon = "Esta funcion aun no esta implementada en esta version.";
     if (in (505, 25, 60, 40)) select ((current + 8) % 9);
     else if (in (905, 25, 60, 40)) select ((current + 1) % 9);
     else if (in (435, 92, 172, 40)) panel = {};
-    else if (in (612, 92, 140, 40)) panel = "Ajustes\n\n" + soon;
+    else if (in (612, 92, 140, 40))
+        panel = "Ajustes\n\nLos controles inferiores ya son interactivos:\nDynamics: nivel de salida.\nReverb y Delay: cantidad de efecto.\nTone: filtro general.\nBrightness: brillo de los instrumentos.\nResonance: resonancia y sustain.\nSpace: tamaño del espacio/reverb.\nExpression: expresividad y nivel.";
     else if (in (758, 92, 145, 40)) panel = "Efectos\n\nUsa las perillas de abajo: Reverb, Delay, Tone y Space.";
     else if (in (910, 92, 153, 40)) panel = "Arpegiador\n\n" + soon;
     else if (in (1070, 92, 152, 40)) panel = "Microtonos\n\n" + soon;
@@ -142,7 +143,8 @@ void InnerAREditor::mouseUp (const juce::MouseEvent& e)
             param->setValueNotifyingHost (param->getDefaultValue());
         }
     }
-    else if (in (1150, 25, 44, 40)) panel = "Ajustes\n\n" + soon;
+    else if (in (1150, 25, 44, 40))
+        panel = "Estado del instrumento\n\nEl motor sintetizado funciona sin WAV externos.\nPuedes cargar un WAV adicional para el instrumento seleccionado con el boton Cargar WAV.";
     else if (in (1222, 25, 44, 40)) panel = "Inner AR - Inner Instruments\nSonidos sintetizados, version de prueba.";
     else panel = {};
     repaint();
