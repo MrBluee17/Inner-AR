@@ -25,9 +25,21 @@ public:
     void getStateInformation (juce::MemoryBlock&) override;
     void setStateInformation (const void*, int) override;
 
+    bool loadSample (int instrument, const juce::File&);
+    bool hasSample (int i) const { return synths[i].getNumSounds() > 0; }
+    int currentInstrument() const { return (int) state.getRawParameterValue ("instrument")->load(); }
+
+    std::atomic<int> uiPitch { 8192 }, uiMod { 0 };
+    float value (const char* id) const { return state.getRawParameterValue (id)->load(); }
     juce::MidiKeyboardState keyboardState;
     juce::AudioProcessorValueTreeState state;
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
+    juce::AudioFormatManager formats;
+    juce::Synthesiser synths[9];
+    int lastInstrument = 0, sentPitch = 8192, sentMod = 0, delayPos = 0;
+    juce::Reverb reverb;
+    juce::AudioBuffer<float> delayLine;
+    float toneState[2] {};
 };
