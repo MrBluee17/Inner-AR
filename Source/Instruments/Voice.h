@@ -181,9 +181,9 @@ private:
         const bool tabla = type == 5;
         const bool bass = n < 60;
         const int stroke = n % 4;
+        const int mode = articulation();
         const float bendAmount = (mode == 3 && bass) ? (1.0f + 0.08f * std::exp (-t * 10.0f)) : 1.0f;
         const float base = (bass ? (tabla ? 92.0f : 66.0f) : juce::MidiMessage::getMidiNoteInHertz (n)) * bendAmount;
-        const int mode = articulation();
         const float modeDecay = mode == 1 ? 1.65f : mode == 2 ? 0.48f : mode == 3 ? 1.15f : 1.0f;
         const float decay = (stroke == 1 ? 0.075f : stroke == 2 ? 0.62f : stroke == 3 ? 0.20f : 0.34f)
                             * modeDecay * (0.55f + reson->load()) * (bass ? 1.5f : 1.0f);
