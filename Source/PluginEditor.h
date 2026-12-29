@@ -41,10 +41,14 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
 
 private:
-    void timerCallback() override { repaint(); }
+    void timerCallback() override { arpTab.setToggleState (processor.arpeggiatorEnabled(), juce::dontSendNotification); repaint(); }
     InnerARProcessor& processor;
     void select (int instrument);
-    Control knobs[8], pitch, modWheel;
+    Control knobs[8], pitch, modWheel, arpRate;
+    juce::ComboBox articulationBox;
+    juce::TextButton instrumentsTab { "INSTRUMENTS" }, settingsTab { "SETTINGS" }, arpTab { "ARPEGGIATOR" };
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> articulationLink;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> arpRateLink;
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> links[8];
     juce::String panel;
     juce::TextButton loadButton { "Cargar WAV" };

@@ -38,6 +38,7 @@ public:
     }
 
     std::atomic<int> uiPitch { 8192 }, uiMod { 0 };
+    bool arpeggiatorEnabled() const { return state.getRawParameterValue ("arpEnabled")->load() > 0.5f; }
     float value (const char* id) const { return state.getRawParameterValue (id)->load(); }
     juce::MidiKeyboardState keyboardState;
     juce::AudioProcessorValueTreeState state;
@@ -47,6 +48,10 @@ private:
     juce::AudioFormatManager formats;
     juce::Synthesiser synths[9];
     int lastInstrument = 0, sentPitch = 8192, sentMod = 0, delayPos = 0;
+    bool arpHeld[128] {};
+    float arpVelocity[128] {};
+    int arpCountdown = 0, arpCurrentNote = -1, arpCursor = 0;
+    juce::MidiBuffer arpMidi;
     juce::Reverb reverb;
     juce::AudioBuffer<float> delayLine;
     float toneState[2] {};

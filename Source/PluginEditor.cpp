@@ -34,6 +34,29 @@ InnerAREditor::InnerAREditor (InnerARProcessor& p)
     pitch.onDragEnd = [this] { pitch.setValue (8192); };
     modWheel.setRange (0, 127, 1);
     modWheel.onValueChange = [this] { processor.uiMod = (int) modWheel.getValue(); };
+    // Functional navigation replaces the old decorative text-only tabs.
+    for (auto* tab : { &instrumentsTab, &settingsTab, &arpTab })
+    {
+        tab->setColour (juce::TextButton::buttonColourId, juce::Colour (0xff24170f));
+        tab->setColour (juce::TextButton::buttonOnColourId, juce::Colour (0xff70421e));
+        tab->setColour (juce::TextButton::textColourOffId, juce::Colour (0xffffc56b));
+        addAndMakeVisible (*tab);
+    }
+    instrumentsTab.onClick = [this] { panel.clear(); repaint(); };
+    settingsTab.onClick = [this] { panel = panel.startsWith ("SETTINGS") ? juce::String() : "SETTINGS"; repaint(); };
+    arpTab.setClickingTogglesState (true);
+    arpTab.setToggleState (p.arpeggiatorEnabled(), juce::dontSendNotification);
+    arpTab.onClick = [this] { processor.state.getParameter ("arpEnabled")->setValueNotifyingHost (arpTab.getToggleState() ? 1.0f : 0.0f); };
+
+    articulationBox.addItemList ({ "Natural / Pluck", "Drone / Sustain", "Chikari / Tremolo", "Meend / Bend" }, 1);
+    articulationLink = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (p.state, "articulation", articulationBox);
+    addAndMakeVisible (articulationBox);
+    arpRate.setSliderStyle (juce::Slider::LinearHorizontal);
+    arpRate.setTextBoxStyle (juce::Slider::TextBoxRight, false, 42, 18);
+    arpRate.setRange (1.0, 12.0, 0.5);
+    arpRateLink = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (p.state, "arpRate", arpRate);
+    addAndMakeVisible (arpRate);
+
     addAndMakeVisible (loadButton);
     loadButton.onClick = [this]
     {
@@ -69,6 +92,14 @@ void InnerAREditor::paint (juce::Graphics& g)
     g.addTransform (juce::AffineTransform::scale ((float) getWidth() / 1536.0f));
     const int current = processor.currentInstrument();
     const juce::Colour amber (0xffffb84d), dark (0xff17100b);
+
+    // Cover obsolete decorative labels (Effects and Microtuning) and provide a clean header.
+    g.setColour (dark);
+    g.fillRoundedRectangle (420, 82, 835, 65, 8);
+    g.setColour (amber);
+    g.setFont (13.0f);
+    g.drawText ("ARTICULATION", 1080, 132, 190, 18, juce::Justification::centredLeft);
+    g.drawText ("ARP RATE", 910, 132, 145, 18, juce::Justification::centredLeft);
 
     if (current != 0) // hide the highlight painted into the image
     {
@@ -112,7 +143,7 @@ void InnerAREditor::paint (juce::Graphics& g)
         g.setColour (dark.withAlpha (0.93f));
         g.fillRoundedRectangle (300, 220, 850, 300, 16);
         g.setColour (amber);
-        g.drawFittedText (panel, 330, 240, 790, 260, juce::Justification::centred, 6);
+        g.drawFittedText (panel == "SETTINGS" ? "SETTINGS\n\nDynamics: nivel general. Reverb y Delay: espacio y repeticiones.\nTone: filtro. Brightness: contenido armónico. Resonance: sustain/resonancia.\nSpace: tamaño de sala. Expression: nivel expresivo.\nArticulation: cambia el método de ejecución del instrumento seleccionado." : panel, 330, 240, 790, 260, juce::Justification::centred, 6);
     }
 }
 
@@ -128,12 +159,8 @@ void InnerAREditor::mouseUp (const juce::MouseEvent& e)
     const juce::String soon = "Esta funcion aun no esta implementada en esta version.";
     if (in (505, 25, 60, 40)) select ((current + 8) % 9);
     else if (in (905, 25, 60, 40)) select ((current + 1) % 9);
-    else if (in (435, 92, 172, 40)) panel = {};
-    else if (in (612, 92, 140, 40))
-        panel = "Ajustes\n\nLos controles inferiores ya son interactivos:\nDynamics: nivel de salida.\nReverb y Delay: cantidad de efecto.\nTone: filtro general.\nBrightness: brillo de los instrumentos.\nResonance: resonancia y sustain.\nSpace: tamaño del espacio/reverb.\nExpression: expresividad y nivel.";
-    else if (in (758, 92, 145, 40)) panel = "Efectos\n\nUsa las perillas de abajo: Reverb, Delay, Tone y Space.";
-    else if (in (910, 92, 153, 40)) panel = "Arpegiador\n\n" + soon;
-    else if (in (1070, 92, 152, 40)) panel = "Microtonos\n\n" + soon;
+    else if (in (435, 92, 172, 40) || in (612, 92, 140, 40) || in (910, 92, 153, 40)
+             || in (758, 92, 145, 40) || in (1070, 92, 152, 40)) panel.clear();
     else if (in (1008, 25, 44, 40)) panel = "Guardar presets\n\n" + soon + "\nTu programa de musica si guarda las perillas.";
     else if (in (1074, 25, 44, 40))
     {
@@ -164,6 +191,11 @@ void InnerAREditor::resized()
     const float s = (float) getWidth() / 1536.0f;
     keyboard.setBounds (juce::Rectangle<float> (156 * s, 862 * s, 1352 * s, 140 * s).toNearestInt());
     loadButton.setBounds (juce::Rectangle<float> (1340 * s, 115 * s, 170 * s, 40 * s).toNearestInt());
+    instrumentsTab.setBounds (juce::Rectangle<float> (435 * s, 92 * s, 172 * s, 38 * s).toNearestInt());
+    settingsTab.setBounds (juce::Rectangle<float> (612 * s, 92 * s, 140 * s, 38 * s).toNearestInt());
+    arpTab.setBounds (juce::Rectangle<float> (910 * s, 92 * s, 153 * s, 38 * s).toNearestInt());
+    articulationBox.setBounds (juce::Rectangle<float> (1080 * s, 94 * s, 200 * s, 30 * s).toNearestInt());
+    arpRate.setBounds (juce::Rectangle<float> (910 * s, 150 * s, 145 * s, 24 * s).toNearestInt());
     auto place = [s] (juce::Component& comp, juce::Rectangle<float> r) { comp.setBounds ((r * s).toNearestInt()); };
     for (int i = 0; i < 8; ++i)
         place (knobs[i], spots[i]);

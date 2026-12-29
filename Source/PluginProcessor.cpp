@@ -15,7 +15,8 @@ InnerARProcessor::InnerARProcessor()
         {
             synths[i].addVoice (new juce::SamplerVoice());
             synths[i].addVoice (new ModelVoice (i, state.getRawParameterValue ("brightness"),
-                                                state.getRawParameterValue ("resonance")));
+                                                state.getRawParameterValue ("resonance"),
+                                                state.getRawParameterValue ("articulation")));
         }
         synths[i].addSound (new ModelSound());
         synths[i].setNoteStealingEnabled (true);
@@ -64,6 +65,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout InnerARProcessor::createLayo
         add (id, 0, 1, 0.5f);
     add ("expression", 0, 1, 0.8f);
     layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { "articulation", 1 }, "Articulation",
+        juce::StringArray { "Natural / Pluck", "Drone / Sustain", "Chikari / Tremolo", "Meend / Bend" }, 0));
+    layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "arpEnabled", 1 }, "Arpeggiator", false));
+    add ("arpRate", 1.0f, 12.0f, 4.0f);
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "instrument", 1 }, "Instrument",
         juce::StringArray { "Sitar", "Tambura", "Swarmandal", "Dilruba", "Sarod",
                             "Tabla", "Pakhavaj", "Bansuri", "Shehnai" }, 0));
@@ -98,6 +104,48 @@ void InnerARProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Mid
         midi.addEvent (juce::MidiMessage::pitchWheel (1, sentPitch = uiPitch), 0);
     if (uiMod != sentMod)
         midi.addEvent (juce::MidiMessage::controllerEvent (1, 1, sentMod = uiMod), 0);
+
+    // Optional MIDI arpeggiator: capture held notes and emit a clocked up pattern.
+    if (arpeggiatorEnabled())
+    {
+        for (const auto metadata : midi)
+        {
+            const auto msg = metadata.getMessage();
+            if (msg.isNoteOn()) { const int n = msg.getNoteNumber(); arpHeld[n] = true; arpVelocity[n] = msg.getFloatVelocity(); }
+            else if (msg.isNoteOff()) arpHeld[msg.getNoteNumber()] = false;
+        }
+        midi.clear();
+        arpMidi.clear();
+        const int period = juce::jmax (1, (int) (getSampleRate() / juce::jmax (1.0f, value ("arpRate"))));
+        if (arpCurrentNote >= 0) { arpMidi.addEvent (juce::MidiMessage::noteOff (1, arpCurrentNote), 0); arpCurrentNote = -1; }
+        for (int sample = 0; sample < buffer.getNumSamples(); ++sample)
+        {
+            if (--arpCountdown <= 0)
+            {
+                int count = 0;
+                for (bool h : arpHeld) if (h) ++count;
+                if (count > 0)
+                {
+                    int wanted = arpCursor % count, selected = -1;
+                    for (int n = 0; n < 128; ++n) if (arpHeld[n] && wanted-- == 0) { selected = n; break; }
+                    if (selected >= 0)
+                    {
+                        arpCurrentNote = selected;
+                        arpMidi.addEvent (juce::MidiMessage::noteOn (1, selected, arpVelocity[selected]), sample);
+                        ++arpCursor;
+                    }
+                }
+                arpCountdown = period;
+            }
+        }
+        midi.swapWith (arpMidi);
+    }
+    else
+    {
+        if (arpCurrentNote >= 0) midi.addEvent (juce::MidiMessage::noteOff (1, arpCurrentNote), 0);
+        for (int n = 0; n < 128; ++n) arpHeld[n] = false;
+        arpCurrentNote = -1; arpCursor = 0;
+    }
 
     const int current = currentInstrument();
     if (current != lastInstrument)
