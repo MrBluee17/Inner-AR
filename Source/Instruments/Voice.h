@@ -46,7 +46,8 @@ public:
             float y = 0.0f;
             if (type == 5 || type == 6) y = drum (t);
             else if (type == 3) y = bowed (t, mode);
-            else if (type == 7 || type == 8) y = wind (t, mode);
+            else if (type == 8) y = vocal (t, mode);
+            else if (type == 7) y = wind (t, mode);
             else y = string (t, mode);
 
             if (! held)
@@ -62,7 +63,7 @@ public:
     }
 
 private:
-    int articulation() const { return juce::jlimit (0, 3, juce::roundToInt (art->load() * 3.0f)); }
+    int articulation() const { return juce::jlimit (0, 3, juce::roundToInt (art->load())); }
     bool isString() const { return type <= 2 || type == 4; }
     float releaseSeconds() const { return type == 3 ? 0.7f : (type == 7 || type == 8 ? 0.12f : 0.45f); }
 
@@ -102,7 +103,7 @@ private:
             }
             return attack * y * 0.30f;
         }
-        if (type == 0 && mode == 3) // Meend: glide up into the played pitch.
+        if ((type == 0 || type == 4) && mode == 3) // Meend: glide up into the played pitch.
         {
             const double glide = 1.0 - 0.035 * std::exp (-t * 10.0);
             targetFreq = baseFreq * glide;
@@ -174,6 +175,31 @@ private:
         lp += 0.18f * (rng.nextFloat() * 2.0f - 1.0f - lp);
         const float breath = type == 7 ? 0.16f : 0.035f;
         return env * (y / juce::jmax (1.0f, norm * 0.58f) + breath * lp);
+    }
+
+    // Reed source shaped by vowel formants ("o" opening to "a"), with a scoop and a singing vibrato.
+    float vocal (float t, int mode)
+    {
+        env = juce::jmin (1.0f, t / (mode == 1 ? 0.03f : 0.09f));
+        vib += (5.4 + 0.3 * std::sin (t * 1.7f)) / sr;
+        const float depth = (0.011f + 0.018f * mod + (mode == 3 ? 0.014f : 0.0f)) * juce::jlimit (0.0f, 1.0f, (t - 0.2f) * 2.0f);
+        const float scoop = mode == 1 ? 1.0f : 1.0f - 0.045f * std::exp (-t * 16.0f);
+        bowNoise += 0.002f * (rng.nextFloat() * 2.0f - 1.0f - bowNoise);
+        const float f = (float) (targetFreq * bend) * scoop * (1.0f + depth * (float) std::sin (vib * 6.2831853) + 0.05f * bowNoise);
+        const float open = 1.0f - std::exp (-t * 9.0f);
+        const float f1 = 450.0f + 300.0f * open, f2 = 850.0f + 350.0f * open;
+        auto peak = [] (float x, float centre, float width) { const float d = (x - centre) / width; return 1.0f / (1.0f + d * d); };
+        float y = 0.0f, norm = 0.0f;
+        for (int k = 1; k < 20 && f * k < sr * 0.45; ++k)
+        {
+            const float hz = f * k;
+            const float a = (0.04f + peak (hz, f1, 110.0f) + 0.8f * peak (hz, f2, 130.0f)
+                             + (0.15f + 0.4f * bright->load()) * peak (hz, 2700.0f, 220.0f)) / std::pow ((float) k, 0.45f);
+            phase[k] += hz / sr; phase[k] -= std::floor (phase[k]);
+            y += a * std::sin ((float) (phase[k] * 6.2831853)); norm += a * a;
+        }
+        lp += 0.2f * (rng.nextFloat() * 2.0f - 1.0f - lp);
+        return env * (0.75f * y / std::sqrt (juce::jmax (0.2f, norm)) + 0.03f * lp);
     }
 
     float drum (float t)

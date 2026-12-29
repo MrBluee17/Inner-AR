@@ -30,12 +30,8 @@ public:
     {
         return i >= 0 && i < 9 && state.state.getProperty ("sample" + juce::String (i)).toString().isNotEmpty();
     }
-    // AudioParameterChoice stores a normalized value (0..1), not its choice index.
-    int currentInstrument() const
-    {
-        const float normalized = state.getRawParameterValue ("instrument")->load();
-        return juce::jlimit (0, 8, juce::roundToInt (normalized * 8.0f));
-    }
+    // The raw value of a choice parameter is already its index.
+    int currentInstrument() const { return juce::roundToInt (state.getRawParameterValue ("instrument")->load()); }
 
     std::atomic<int> uiPitch { 8192 }, uiMod { 0 };
     bool arpeggiatorEnabled() const { return state.getRawParameterValue ("arpEnabled")->load() > 0.5f; }
